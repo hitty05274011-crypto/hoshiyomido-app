@@ -153,6 +153,24 @@
   .fly-card::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(115deg, rgba(255,255,255,.16), transparent 55%)}
   .tap-count{font-size:15px;color:var(--gold);letter-spacing:.14em;min-height:1.8em}
   .tap-count b{font-size:22px}
+  .tap-count .warm-line{display:block;font-size:12.5px;color:var(--ink-dim);letter-spacing:.1em;margin-top:3px}
+
+  /* 恋心の演出：タップに合わせて灯る柔らかい光・きらめき・鼓動 */
+  .deck-beat{position:relative;width:148px;margin:10px auto}
+  .deck-beat .deck{margin:0}
+  .deck-glow{
+    position:absolute;inset:-46px -42px;border-radius:50%;pointer-events:none;opacity:.16;
+    background:radial-gradient(ellipse at center, rgba(255,205,110,.55) 0%, rgba(217,180,91,.22) 42%, transparent 68%);
+  }
+  .spark-zone{position:absolute;inset:0;pointer-events:none}
+  .spark{
+    position:absolute;border-radius:50%;pointer-events:none;opacity:0;
+    background:radial-gradient(circle, #ffedb5 0%, rgba(255,214,120,.9) 38%, rgba(217,180,91,0) 72%);
+    box-shadow:0 0 6px rgba(255,214,120,.8);
+  }
+  /* 引いたカードが場に決まる瞬間の、金色の余韻 */
+  .back-card.glow-once{animation:slotGlow 1.15s ease}
+  @keyframes slotGlow{0%{box-shadow:0 10px 20px rgba(0,0,0,.5)}35%{box-shadow:0 0 26px rgba(255,214,120,.75),0 10px 20px rgba(0,0,0,.5)}100%{box-shadow:0 10px 20px rgba(0,0,0,.5)}}
 
   /* 数字選択 */
   .pile-info{text-align:center;color:var(--ink-dim);font-size:13px;margin-bottom:4px}
@@ -328,28 +346,30 @@
     <button class="btn" id="intro-btn">次へ進む</button>
   </section>
 
-  <!-- 画面3：名前タップ（シャッフル） -->
+  <!-- 画面3：シャッフル（名前の文字数だけタップ） -->
   <section class="screen" id="scr-shuffle">
     <div class="brand">ほしよみ堂</div>
     <h1>カードをシャッフル</h1>
     <div class="panel">
-      <p>あの人のお名前を、ひらがなで入力してください。その文字の数だけ、カード束をタップしてシャッフルします。</p>
-      <label class="flabel" for="name-input">あの人の名前（ふりがな）</label>
-      <input type="text" id="name-input" placeholder="例：やまだたろう" autocomplete="off">
-      <button class="btn ghost" id="name-btn">この名前でシャッフルを始める</button>
+      <p>まずは、好きな人の笑顔を思い浮かべてください。<br>……思い浮かびましたか？</p>
+      <p>では、心のなかで、あの人のお名前の文字数をそっと数えてみてください。その数だけ、カード束をタップしてシャッフルします。名前をここに書く必要はありません。あなたの心のなかだけに、そっと。</p>
     </div>
-    <div id="tap-zone" style="display:none">
-      <p class="lead">あの人の笑顔を思い浮かべながら、<br>ゆっくりタップしてください。</p>
+    <div id="tap-zone">
+      <p class="lead">あの人の笑顔を思い浮かべながら、<br>かぞえながら、ゆっくり気持ちを込めてタップしてください。</p>
       <div class="deck-zone">
-        <div class="deck" id="deck">
-          <div class="under"></div>
-          <div class="half half-l"><div class="half-in"></div></div>
-          <div class="half half-r"><div class="half-in"></div></div>
-          <div class="riffle-zone" id="riffle-zone"></div>
+        <div class="deck-beat" id="deck-beat">
+          <div class="deck-glow" id="deck-glow"></div>
+          <div class="deck" id="deck">
+            <div class="under"></div>
+            <div class="half half-l"><div class="half-in"></div></div>
+            <div class="half half-r"><div class="half-in"></div></div>
+            <div class="riffle-zone" id="riffle-zone"></div>
+          </div>
+          <div class="spark-zone" id="spark-zone"></div>
         </div>
         <div class="tap-count" id="tap-count"></div>
       </div>
-      <button class="btn" id="shuffle-done-btn" disabled>完了</button>
+      <button class="btn" id="shuffle-done-btn" disabled>シャッフル完了</button>
     </div>
   </section>
 
@@ -617,35 +637,91 @@ function makeMgmtNo(){
   return letter + "-" + n;
 }
 
-/* ---------- 導入 → 名前タップ ---------- */
+/* ---------- 導入 → シャッフル ---------- */
 document.getElementById("intro-btn").addEventListener("click", ()=> show("scr-shuffle"));
 
-let tapTarget = 0, tapDone = 0;
-document.getElementById("name-btn").addEventListener("click", ()=>{
-  const name = document.getElementById("name-input").value.replace(/[\s　]/g,"");
-  if(!name){ alert("あの人の名前（ふりがな）を入力してください。"); return; }
-  tapTarget = Array.from(name).length;
-  tapDone = 0;
-  document.getElementById("tap-zone").style.display="block";
-  document.getElementById("shuffle-done-btn").disabled = true;
-  updateTapCount();
-  document.getElementById("tap-zone").scrollIntoView({behavior:"smooth"});
-});
+/* シャッフルは「心のなかで数えた名前の文字数」だけタップする方式。
+   アプリ側では目標回数を持たず、タップした回数を数えて表示するだけ。
+   回数の上限・下限で進行は止めない（本人が自分の数で決める）。
+   ただし1回もタップしていない間は「シャッフル完了」を押せない。 */
+let tapDone = 0;
 function updateTapCount(){
   const el = document.getElementById("tap-count");
-  const rest = tapTarget - tapDone;
-  el.innerHTML = rest>0
-    ? "あと <b>"+rest+"</b> 回"
-    : "シャッフル完了です。「完了」を押してください。";
+  el.innerHTML = tapDone===0
+    ? "カード束をタップすると、シャッフルが始まります。"
+    : "<b>"+tapDone+"</b> 回、シャッフルしました。"
+      + (tapDone>=3 ? '<span class="warm-line">あの人への気持ちが、カードにそっと伝わっていきます。</span>' : "");
+}
+updateTapCount();
+
+/* ---------- 恋心の演出（タップに合わせて灯る光・きらめき・鼓動） ----------
+   タップのたびに、デッキの後ろの金色の光が「どくん」と二拍で灯り、
+   小さなきらめきがそっと舞い上がる。タップを重ねるほど光の灯りは
+   少しずつ温かく（濃く）なっていく。上品に、控えめに。 */
+function baseGlow(){ return Math.min(.16 + tapDone*.022, .5); }
+function pulseFeelings(){
+  const glow = document.getElementById("deck-glow");
+  const beat = document.getElementById("deck-beat");
+  const b = baseGlow();
+  glow.style.opacity = b;
+  if(glow.animate){
+    glow.animate([
+      {opacity:b, transform:"scale(1)"},
+      {opacity:Math.min(b+.38,.92), transform:"scale(1.06)", offset:.16},
+      {opacity:b+.1, transform:"scale(1.015)", offset:.34},
+      {opacity:Math.min(b+.3,.85), transform:"scale(1.045)", offset:.52},
+      {opacity:b, transform:"scale(1)"}
+    ], {duration:640, easing:"ease-out"});
+  }
+  if(beat.animate){
+    beat.animate([
+      {transform:"scale(1)"},
+      {transform:"scale(1.022)", offset:.16},
+      {transform:"scale(1)", offset:.34},
+      {transform:"scale(1.013)", offset:.52},
+      {transform:"scale(1)", offset:.75}
+    ], {duration:640, easing:"ease-out"});
+  }
+  spawnSparkles();
+}
+function spawnSparkles(){
+  const zone = document.getElementById("spark-zone");
+  if(!zone) return;
+  for(let i=0;i<5;i++){
+    const s = document.createElement("div");
+    s.className = "spark";
+    const size = 4 + Math.random()*5;
+    s.style.width = size+"px"; s.style.height = size+"px";
+    s.style.left = (18 + Math.random()*64)+"%";
+    s.style.top = (30 + Math.random()*30)+"%";
+    zone.appendChild(s);
+    if(s.animate){
+      const dx = (Math.random()*30-15).toFixed(1);
+      const dy = (46 + Math.random()*36).toFixed(1);
+      const anim = s.animate([
+        {transform:"translate(0,0) scale(.5)", opacity:0},
+        {opacity:.95, offset:.25},
+        {transform:"translate("+dx+"px,-"+dy+"px) scale(1.05)", opacity:0}
+      ], {duration:900 + Math.random()*450, easing:"cubic-bezier(.25,.6,.35,1)"});
+      if(anim.finished && anim.finished.then) anim.finished.then(()=>{ s.remove(); }).catch(()=>{ s.remove(); });
+      setTimeout(()=>{ s.remove(); }, 1600);
+    } else {
+      setTimeout(()=>{ s.remove(); }, 60);
+    }
+  }
 }
 /* ---------- リフルシャッフル（1タップ＝1回） ----------
    束が左右2つに分かれ、内側の端からカードが交互にパラパラと
-   中央へ落ちて重なり合う。アニメーション中もタップ回数は数える。 */
-let riffling = false;
+   中央へ落ちて重なり合う。タップのたびに演出を最初から発火させる
+   （前回の演出が残っていれば打ち切って、タップに合わせて出し直す）。 */
+let riffleTimer = null, settleTimer = null;
 function runRiffle(){
-  riffling = true;
   const d = document.getElementById("deck");
   const zone = document.getElementById("riffle-zone");
+  if(riffleTimer){ clearTimeout(riffleTimer); riffleTimer = null; }
+  if(settleTimer){ clearTimeout(settleTimer); settleTimer = null; }
+  zone.innerHTML = "";
+  d.classList.remove("settling");
   d.classList.add("riffling");
   const N = 6;
   for(let i=0;i<N;i++){
@@ -668,20 +744,20 @@ function runRiffle(){
     }
   }
   const total = 110 + (N-1)*65 + 240;
-  setTimeout(()=>{
+  riffleTimer = setTimeout(()=>{
     zone.innerHTML = "";
     d.classList.remove("riffling");
     d.classList.add("settling");
-    setTimeout(()=>{ d.classList.remove("settling"); riffling = false; }, 280);
+    settleTimer = setTimeout(()=>{ d.classList.remove("settling"); }, 280);
   }, total + 80);
 }
 document.getElementById("deck").addEventListener("click", ()=>{
-  if(tapTarget===0 || tapDone>=tapTarget) return;
   tapDone++;
   if(navigator.vibrate) navigator.vibrate(15);
   updateTapCount();
-  if(tapDone>=tapTarget) document.getElementById("shuffle-done-btn").disabled = false;
-  if(!riffling) runRiffle();
+  if(tapDone>=1) document.getElementById("shuffle-done-btn").disabled = false;
+  runRiffle();
+  pulseFeelings();
 });
 document.getElementById("shuffle-done-btn").addEventListener("click", ()=>{
   buildFieldSlots();
@@ -806,6 +882,8 @@ const slot = document.getElementById("slot-"+POSITIONS[drawRound].key);
 flyCard(pileEl, slot, {rot:0, duration:540, lift:58}).then(()=>{
 slot.className = "back-card placed";
 slot.innerHTML = '<span class="slot-mark">✦</span>';
+/* 運命の1枚が決まった瞬間、金色の光がそっと灯って消える */
+setTimeout(()=>{ slot.classList.add("glow-once"); setTimeout(()=> slot.classList.remove("glow-once"), 1250); }, 360);
 });
 if(navigator.vibrate) navigator.vibrate(25);
 /* 選んだ1枚以外は、残りも全部その山から捨て札へ */
@@ -869,6 +947,15 @@ list.appendChild(sec);
 sec.querySelector(".flip-wrap").addEventListener("click", function(){
 if(this.classList.contains("open")) return;
 this.classList.add("open");
+/* カードが開く瞬間、金色の光の輪がそっと広がって消える */
+if(this.animate){
+this.style.borderRadius = "14px";
+this.animate([
+{boxShadow:"0 0 0 rgba(255,214,120,0)"},
+{boxShadow:"0 0 36px rgba(255,214,120,.5)", offset:.4},
+{boxShadow:"0 0 0 rgba(255,214,120,0)"}
+], {duration:1150, easing:"ease-out"});
+}
 state.openedCount++;
 setTimeout(()=>{ document.getElementById("reading-"+idx).classList.add("show");}, 420);
 });
