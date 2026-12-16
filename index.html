@@ -169,6 +169,16 @@
     background:radial-gradient(circle, #ffedb5 0%, rgba(255,214,120,.9) 38%, rgba(217,180,91,0) 72%);
     box-shadow:0 0 6px rgba(255,214,120,.8);
   }
+  /* シャッフル中の派手な演出：画面全体を包むピンクの光 */
+  #pink-veil{
+    position:fixed;inset:0;z-index:70;pointer-events:none;opacity:0;
+    background:radial-gradient(circle at 50% 42%, rgba(255,170,215,.85) 0%, rgba(255,110,185,.5) 38%, rgba(255,80,160,.22) 62%, transparent 80%);
+    mix-blend-mode:screen;
+  }
+  .spark.pink{
+    background:radial-gradient(circle, #fff0f7 0%, rgba(255,150,205,.95) 38%, rgba(255,90,170,0) 72%);
+    box-shadow:0 0 8px rgba(255,130,195,.9);
+  }
   /* 引いたカードが場に決まる瞬間の、金色の余韻 */
   .back-card.glow-once{animation:slotGlow 1.15s ease}
   @keyframes slotGlow{0%{box-shadow:0 10px 20px rgba(0,0,0,.5)}35%{box-shadow:0 0 26px rgba(255,214,120,.75),0 10px 20px rgba(0,0,0,.5)}100%{box-shadow:0 10px 20px rgba(0,0,0,.5)}}
@@ -349,6 +359,7 @@
 
   <!-- 画面3：シャッフル（名前の文字数だけタップ） -->
   <section class="screen" id="scr-shuffle">
+    <div id="pink-veil"></div>
     <div class="brand">ほしよみ堂</div>
     <h1>カードをシャッフル</h1>
     <div class="panel">
@@ -767,6 +778,52 @@ function runRiffle(){
     settleTimer = setTimeout(()=>{ d.classList.remove("settling"); }, 280);
   }, total + 80);
 }
+/* ---------- 派手な演出：タップのたび画面全体にピンクの光 ----------
+   タップするたび、ピンクの光が画面いっぱいにふわっと広がって引いていく。
+   タップを重ねるほど光は濃く・速く、きらめき（ピンク）も増える。 */
+function pulsePink(){
+  const veil = document.getElementById("pink-veil");
+  if(veil){
+    veil.getAnimations().forEach(a=>a.cancel());
+    const peak = Math.min(.45 + tapDone*.07, .95);
+    if(veil.animate){
+      veil.animate([
+        {opacity:0},
+        {opacity:peak, offset:.22},
+        {opacity:peak*.45, offset:.55},
+        {opacity:0}
+      ], {duration:720, easing:"ease-out"});
+    }
+  }
+  spawnPinkSparks();
+}
+function spawnPinkSparks(){
+  const zone = document.getElementById("spark-zone");
+  if(!zone) return;
+  const n = Math.min(6 + tapDone, 14);
+  for(let i=0;i<n;i++){
+    const s = document.createElement("div");
+    s.className = "spark pink";
+    const size = 5 + Math.random()*7;
+    s.style.width = size+"px"; s.style.height = size+"px";
+    s.style.left = (8 + Math.random()*84)+"%";
+    s.style.top = (16 + Math.random()*52)+"%";
+    zone.appendChild(s);
+    if(s.animate){
+      const dx = (Math.random()*70-35).toFixed(1);
+      const dy = (60 + Math.random()*70).toFixed(1);
+      const anim = s.animate([
+        {transform:"translate(0,0) scale(.5)", opacity:0},
+        {opacity:1, offset:.2},
+        {transform:"translate("+dx+"px,-"+dy+"px) scale(1.25)", opacity:0}
+      ], {duration:850 + Math.random()*500, easing:"cubic-bezier(.25,.6,.35,1)"});
+      if(anim.finished && anim.finished.then) anim.finished.then(()=>{ s.remove(); }).catch(()=>{ s.remove(); });
+      setTimeout(()=>{ s.remove(); }, 1600);
+    } else {
+      setTimeout(()=>{ s.remove(); }, 60);
+    }
+  }
+}
 document.getElementById("deck").addEventListener("click", ()=>{
   tapDone++;
   if(navigator.vibrate) navigator.vibrate(15);
@@ -774,6 +831,7 @@ document.getElementById("deck").addEventListener("click", ()=>{
   if(tapDone>=1) document.getElementById("shuffle-done-btn").disabled = false;
   runRiffle();
   pulseFeelings();
+  pulsePink();
 });
 document.getElementById("shuffle-done-btn").addEventListener("click", ()=>{
   buildFieldSlots();
