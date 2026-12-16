@@ -806,6 +806,14 @@ const pile = state.piles[r];
 document.getElementById("pile-info").innerHTML =
 "<b>"+pos.label+"</b> のカードを引きます（山"+(r+1)+"："+pile.length+"枚）";
 document.getElementById("pile-cnt").textContent = "残り "+pile.length+" 枚";
+const mp0 = document.getElementById("mini-pile");
+mp0.querySelector(".l1").style.opacity = "";
+mp0.querySelector(".l2").style.opacity = "";
+mp0.querySelector(".l3").style.opacity = "";
+mp0.style.opacity = "";
+mp0.style.transition = "";
+const dz0 = document.querySelector(".discard-zone");
+if(dz0){ dz0.style.opacity = ""; dz0.style.transition = ""; }
 document.getElementById("discard-stack").innerHTML = "";
 document.getElementById("draw-lead").textContent =
 "直感で、1から"+pile.length+"の数字をひとつ選んでください。";
@@ -862,7 +870,13 @@ setTimeout(done, (opts.duration || 480) + 60);
 }
 
 function updatePileCount(){
-document.getElementById("pile-cnt").textContent = "残り "+state.piles[drawRound].length+" 枚";
+const len = state.piles[drawRound].length;
+document.getElementById("pile-cnt").textContent = "残り "+len+" 枚";
+/* 山の見た目を残り枚数に連動させる（0枚で山が消える） */
+const mp = document.getElementById("mini-pile");
+mp.querySelector(".l1").style.opacity = len >= 1 ? "" : "0";
+mp.querySelector(".l2").style.opacity = len >= 2 ? "" : "0";
+mp.querySelector(".l3").style.opacity = len >= 3 ? "" : "0";
 }
 function addDiscardCard(stack, rot){
 const d = document.createElement("div");
@@ -917,7 +931,16 @@ setTimeout(discardRest, 170);
 setTimeout(()=>{
 drawing = false;
 if(drawRound < 2){ startDrawRound(drawRound+1);}
-else { setTimeout(showResult, 650);}
+else {
+/* 最後の山が空になったら、山と捨て札をそっと消して締める（手札が残って見えないように） */
+const mp = document.getElementById("mini-pile");
+mp.style.transition = "opacity .8s ease";
+mp.style.opacity = "0";
+const dz = document.querySelector(".discard-zone");
+if(dz){ dz.style.transition = "opacity .8s ease"; dz.style.opacity = "0"; }
+document.getElementById("pile-cnt").textContent = "";
+setTimeout(showResult, 1000);
+}
 }, 420);
 }
 }
