@@ -133,6 +133,22 @@
   }
   .deck.riffling .half-l{transform:translateX(-36px) rotate(-5deg)}
   .deck.riffling .half-r{transform:translateX(36px) rotate(5deg)}
+  /* カット用：束は「2つの塊」で構成し、割らずに切る動きを見せる */
+  .cut-card{
+    position:absolute;inset:0;border-radius:10px;border:1px solid var(--gold-soft);
+    box-shadow:0 10px 24px rgba(0,0,0,.45);will-change:transform;
+    background:
+      radial-gradient(circle at 50% 42%, rgba(217,180,91,.28) 0 26%, transparent 27%),
+      repeating-linear-gradient(45deg, rgba(217,180,91,.10) 0 6px, transparent 6px 12px),
+      linear-gradient(160deg,#31206e,#170d3d);
+  }
+  .cut-card::after{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    background:linear-gradient(115deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.03) 34%, transparent 55%),
+               linear-gradient(0deg, rgba(0,0,0,.18), transparent 30%);
+  }
+  #cut-a{z-index:3}
+  #cut-b{z-index:2}
   .deck.settling{animation:settle .26s ease}
   @keyframes settle{0%{transform:translateY(0)}40%{transform:translateY(3px) scale(1.015)}100%{transform:translateY(0) scale(1)}}
   .riffle-zone{position:absolute;inset:0;pointer-events:none}
@@ -169,11 +185,10 @@
     background:radial-gradient(circle, #ffedb5 0%, rgba(255,214,120,.9) 38%, rgba(217,180,91,0) 72%);
     box-shadow:0 0 6px rgba(255,214,120,.8);
   }
-  /* シャッフル中の派手な演出：画面全体を包むピンクの光 */
+  /* シャッフル中の演出：画面全体をゆっくり包むピンクの光（カードの上にも重なる） */
   #pink-veil{
-    position:fixed;inset:0;z-index:70;pointer-events:none;opacity:0;
-    background:radial-gradient(circle at 50% 42%, rgba(255,170,215,.85) 0%, rgba(255,110,185,.5) 38%, rgba(255,80,160,.22) 62%, transparent 80%);
-    mix-blend-mode:screen;
+    position:fixed;inset:0;z-index:200;pointer-events:none;opacity:0;
+    background:radial-gradient(circle at 50% 42%, rgba(255,175,218,.9) 0%, rgba(255,120,190,.55) 42%, rgba(255,90,165,.28) 68%, rgba(255,90,165,.10) 88%);
   }
   .spark.pink{
     background:radial-gradient(circle, #fff0f7 0%, rgba(255,150,205,.95) 38%, rgba(255,90,170,0) 72%);
@@ -250,6 +265,9 @@
     transform:translateX(-130%);
   }
   .flip-wrap.open .flip-face{animation:faceBright .95s ease}
+  /* 開いた後は裏面の「タップで開く」を残さない（反転して見えるのを防ぐ） */
+  .flip-back .tap-hint{transition:opacity .25s ease}
+  .flip-wrap.open .flip-back .tap-hint{opacity:0}
   .flip-wrap.open .flip-face::after{animation:sheenSweep .95s ease-out .05s both}
   @keyframes sheenSweep{from{transform:translateX(-130%)}to{transform:translateX(130%)}}
   @keyframes faceBright{0%,100%{filter:brightness(1)}45%{filter:brightness(1.16)}}
@@ -304,6 +322,7 @@
   /* カード裏面の実画像（assets/card-back.jpg）が読み込めた場合だけ差し替え。
      読み込み失敗時は上のCSS表現のまま動作する（body.has-cardimg が付かない） */
   body.has-cardimg .half-in,
+  body.has-cardimg .cut-card,
   body.has-cardimg .mini-pile .layer,
   body.has-cardimg .back-card:not(.empty),
   body.has-cardimg .flip-back,
@@ -373,9 +392,8 @@
           <div class="deck-glow" id="deck-glow"></div>
           <div class="deck" id="deck">
             <div class="under"></div>
-            <div class="half half-l"><div class="half-in"></div></div>
-            <div class="half half-r"><div class="half-in"></div></div>
-            <div class="riffle-zone" id="riffle-zone"></div>
+            <div class="cut-card" id="cut-a"></div>
+            <div class="cut-card" id="cut-b"></div>
           </div>
           <div class="spark-zone" id="spark-zone"></div>
         </div>
@@ -737,62 +755,59 @@ function spawnSparkles(){
     }
   }
 }
-/* ---------- リフルシャッフル（1タップ＝1回） ----------
-   束が左右2つに分かれ、内側の端からカードが交互にパラパラと
-   中央へ落ちて重なり合う。タップのたびに演出を最初から発火させる
-   （前回の演出が残っていれば打ち切って、タップに合わせて出し直す）。 */
-let riffleTimer = null, settleTimer = null;
-function runRiffle(){
-  const d = document.getElementById("deck");
-  const zone = document.getElementById("riffle-zone");
-  if(riffleTimer){ clearTimeout(riffleTimer); riffleTimer = null; }
-  if(settleTimer){ clearTimeout(settleTimer); settleTimer = null; }
-  zone.innerHTML = "";
-  d.classList.remove("settling");
-  d.classList.add("riffling");
-  const N = 6;
-  for(let i=0;i<N;i++){
-    const c = document.createElement("div");
-    c.className = "rcard";
-    const fromLeft = i%2===0;
-    const sx = fromLeft? -46: 46;
-    const sr = fromLeft? -10: 10;
-    const ex = (Math.random()*16-8).toFixed(1);
-    const er = (Math.random()*14-7).toFixed(1);
-    zone.appendChild(c);
-    if(c.animate){
-      c.animate([
-        {transform:"translate("+sx+"px,-26px) rotate("+sr+"deg)", opacity:0},
-        {transform:"translate("+sx+"px,-17px) rotate("+sr+"deg)", opacity:1, offset:.2},
-        {transform:"translate("+ex+"px,58px) rotate("+er+"deg)", opacity:1}
-      ], {duration:240, delay:110+i*65, easing:"cubic-bezier(.45,.05,.75,.55)", fill:"both"});
-    } else {
-      c.style.opacity = 1;
-    }
-  }
-  const total = 110 + (N-1)*65 + 240;
-  riffleTimer = setTimeout(()=>{
-    zone.innerHTML = "";
-    d.classList.remove("riffling");
-    d.classList.add("settling");
-    settleTimer = setTimeout(()=>{ d.classList.remove("settling"); }, 280);
-  }, total + 80);
+/* ---------- カット（1タップ＝1回） ----------
+   手でカードを切る動き：束を割らず、上の塊を右下へ滑らせて置き、
+   下の塊をその上へ被せ、最後に元の位置へそっと戻す。
+   カードが「割れる」見え方にはしない（縁を調べる鑑定なので）。 */
+let cutting = false, topIsA = true;
+function runCut(){
+  const A = document.getElementById("cut-a");
+  const B = document.getElementById("cut-b");
+  if(!A || !B || cutting || !A.animate) return;
+  cutting = true;
+  const topEl = topIsA ? A : B;
+  const botEl = topIsA ? B : A;
+  topEl.style.zIndex = 3; botEl.style.zIndex = 2;
+  const D = 360;
+  const a1 = topEl.animate([
+    {transform:"translate(0,0) rotate(0deg)"},
+    {transform:"translate(66px,16px) rotate(2.2deg)"}
+  ], {duration:D, easing:"cubic-bezier(.3,.7,.3,1)", fill:"forwards"});
+  a1.finished.then(()=>{
+    botEl.style.zIndex = 4;
+    const a2 = botEl.animate([
+      {transform:"translate(0,0) rotate(0deg)"},
+      {transform:"translate(66px,9px) rotate(-1.2deg)"}
+    ], {duration:D, easing:"cubic-bezier(.3,.7,.3,1)", fill:"forwards"});
+    return a2.finished;
+  }).then(()=>{
+    const back = [topEl, botEl].map(el=> el.animate([
+      {transform:"translate(66px,12px) rotate(0deg)"},
+      {transform:"translate(0,0) rotate(0deg)"}
+    ], {duration:300, easing:"ease-out", fill:"forwards"}));
+    return Promise.all(back.map(a=>a.finished));
+  }).then(()=>{
+    [topEl, botEl].forEach(el=>{ el.getAnimations().forEach(a=>a.cancel()); el.style.transform = ""; });
+    topIsA = !topIsA;
+    (topIsA ? A : B).style.zIndex = 3;
+    (topIsA ? B : A).style.zIndex = 2;
+    cutting = false;
+  }).catch(()=>{ cutting = false; });
 }
-/* ---------- 派手な演出：タップのたび画面全体にピンクの光 ----------
-   タップするたび、ピンクの光が画面いっぱいにふわっと広がって引いていく。
-   タップを重ねるほど光は濃く・速く、きらめき（ピンク）も増える。 */
+/* ---------- 演出：タップのたび画面全体をピンクの光がゆっくり包む ----------
+   薄いピンクの光が画面全体（カードの上も）をゆっくり包み、ゆっくり元に戻る。
+   濃さは 1回目→2回目→3回目と少しずつ増し、4回目でMAX、あとはMAXの繰り返し。 */
 function pulsePink(){
   const veil = document.getElementById("pink-veil");
   if(veil){
     veil.getAnimations().forEach(a=>a.cancel());
-    const peak = Math.min(.45 + tapDone*.07, .95);
+    const peak = [.16, .26, .36, .46][Math.min(tapDone, 4) - 1] || .46;
     if(veil.animate){
       veil.animate([
         {opacity:0},
-        {opacity:peak, offset:.22},
-        {opacity:peak*.45, offset:.55},
+        {opacity:peak, offset:.45},
         {opacity:0}
-      ], {duration:720, easing:"ease-out"});
+      ], {duration:2000, easing:"ease-in-out"});
     }
   }
   spawnPinkSparks();
@@ -829,7 +844,7 @@ document.getElementById("deck").addEventListener("click", ()=>{
   if(navigator.vibrate) navigator.vibrate(15);
   updateTapCount();
   if(tapDone>=1) document.getElementById("shuffle-done-btn").disabled = false;
-  runRiffle();
+  runCut();
   pulseFeelings();
   pulsePink();
 });
@@ -863,16 +878,8 @@ const pos = POSITIONS[r];
 const pile = state.piles[r];
 document.getElementById("pile-info").innerHTML =
 "<b>"+pos.label+"</b> のカードを引きます（山"+(r+1)+"："+pile.length+"枚）";
-document.getElementById("pile-cnt").textContent = "残り "+pile.length+" 枚";
-const mp0 = document.getElementById("mini-pile");
-mp0.querySelector(".l1").style.opacity = "";
-mp0.querySelector(".l2").style.opacity = "";
-mp0.querySelector(".l3").style.opacity = "";
-mp0.style.opacity = "";
-mp0.style.transition = "";
-const dz0 = document.querySelector(".discard-zone");
-if(dz0){ dz0.style.opacity = ""; dz0.style.transition = ""; }
-document.getElementById("discard-stack").innerHTML = "";
+updatePileCount();
+/* 捨て札はラウンドをまたいで積み上がるので、ここでは消さない */
 document.getElementById("draw-lead").textContent =
 "直感で、1から"+pile.length+"の数字をひとつ選んでください。";
 /* 数字ボタンは山の枚数ぶん（1回目1〜7／2回目1〜7／3回目1〜8）を生成 */
@@ -928,18 +935,24 @@ setTimeout(done, (opts.duration || 480) + 60);
 }
 
 function updatePileCount(){
-const len = state.piles[drawRound].length;
-document.getElementById("pile-cnt").textContent = "残り "+len+" 枚";
-/* 山の見た目を残り枚数に連動させる（0枚で山が消える） */
+/* 残り枚数は「山全体」の合計：22→15→8→0 と減っていく */
+let total = 0;
+for(let i = drawRound; i < state.piles.length; i++) total += state.piles[i].length;
+document.getElementById("pile-cnt").textContent = "残り "+total+" 枚";
+/* 山の見た目も合計に連動（0枚で山が消える） */
 const mp = document.getElementById("mini-pile");
-mp.querySelector(".l1").style.opacity = len >= 1 ? "" : "0";
-mp.querySelector(".l2").style.opacity = len >= 2 ? "" : "0";
-mp.querySelector(".l3").style.opacity = len >= 3 ? "" : "0";
+mp.querySelector(".l1").style.opacity = total >= 1 ? "" : "0";
+mp.querySelector(".l2").style.opacity = total >= 5 ? "" : "0";
+mp.querySelector(".l3").style.opacity = total >= 12 ? "" : "0";
 }
 function addDiscardCard(stack, rot){
 const d = document.createElement("div");
 d.className = "dcard";
-d.style.transform = "rotate("+rot+"deg)";
+/* 捨て札は少し乱雑に溜まっていく（位置も角度もばらつかせる） */
+const ox = (Math.random()*18-9).toFixed(1);
+const oy = (Math.random()*14-7).toFixed(1);
+const rr = rot + Math.round(Math.random()*16-8);
+d.style.transform = "translate("+ox+"px,"+oy+"px) rotate("+rr+"deg)";
 stack.appendChild(d);
 }
 
@@ -989,16 +1002,7 @@ setTimeout(discardRest, 170);
 setTimeout(()=>{
 drawing = false;
 if(drawRound < 2){ startDrawRound(drawRound+1);}
-else {
-/* 最後の山が空になったら、山と捨て札をそっと消して締める（手札が残って見えないように） */
-const mp = document.getElementById("mini-pile");
-mp.style.transition = "opacity .8s ease";
-mp.style.opacity = "0";
-const dz = document.querySelector(".discard-zone");
-if(dz){ dz.style.transition = "opacity .8s ease"; dz.style.opacity = "0"; }
-document.getElementById("pile-cnt").textContent = "";
-setTimeout(showResult, 1000);
-}
+else { setTimeout(showResult, 650);}
 }, 420);
 }
 }
@@ -1044,6 +1048,9 @@ list.appendChild(sec);
 sec.querySelector(".flip-wrap").addEventListener("click", function(){
 if(this.classList.contains("open")) return;
 this.classList.add("open");
+/* めくり終わる頃に裏面そのものを隠す（端末によって裏面が透けて反転表示されるのを防ぐ） */
+const backFace = this.querySelector(".flip-back");
+if(backFace) setTimeout(()=>{ backFace.style.visibility = "hidden"; }, 480);
 /* カードが開く瞬間、金色の光の輪がそっと広がって消える */
 if(this.animate){
 this.style.borderRadius = "14px";
