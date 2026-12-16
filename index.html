@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ほしよみ堂｜片思いタロット鑑定</title>
+<style>
+  :root{
+    --bg-deep:#0b0620;
+    --bg-mid:#171038;
+    --bg-card:#1e1448;
+    --gold:#d9b45b;
+    --gold-soft:#bfa05a;
+    --ink:#f2ead8;
+    --ink-dim:#b9b0d0;
+    --line:rgba(217,180,91,.45);
+    --accent:#8f7fe0;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;overflow-x:hidden}
+  body{
+    font-family:"Hiragino Mincho ProN","Yu Mincho","YuMincho",serif;
+    background:
+      radial-gradient(120% 60% at 50% -10%, #2a1c5e 0%, transparent 60%),
+      radial-gradient(100% 50% at 85% 110%, #241453 0%, transparent 55%),
+      linear-gradient(180deg, var(--bg-mid) 0%, var(--bg-deep) 100%);
+    background-attachment:fixed;
+    color:var(--ink);
+    min-height:100vh;
+    line-height:1.8;
+    letter-spacing:.02em;
+  }
+  /* 星空（JSで .star / .dust を配置。ゆっくり漂う） */
+  #stars{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+  .star{position:absolute;border-radius:50%;background:#fff;opacity:.7;animation:twinkle 3.4s ease-in-out infinite, drift var(--ddur,22s) ease-in-out infinite alternate}
+  .dust{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(233,220,176,.9),rgba(233,220,176,0) 70%);opacity:.14;animation:dustTwinkle 7s ease-in-out infinite, drift var(--ddur,30s) ease-in-out infinite alternate}
+  @keyframes twinkle{0%,100%{opacity:.25}50%{opacity:.95}}
+  @keyframes dustTwinkle{0%,100%{opacity:.07}50%{opacity:.22}}
+  @keyframes drift{from{transform:translate(0,0)}to{transform:translate(var(--dx,12px),var(--dy,8px))}}
+  @media (prefers-reduced-motion: reduce){ .star,.dust{animation:none} }
+  .moon{
+    position:fixed;top:26px;right:22px;width:54px;height:54px;border-radius:50%;
+    box-shadow:14px 6px 0 0 #e9dcb0;transform:rotate(-24deg);opacity:.85;pointer-events:none;z-index:0;
+  }
+  .wrap{position:relative;z-index:1;max-width:520px;margin:0 auto;padding:28px 18px 60px}
+  .screen{display:none;animation:fadeIn .6s ease both}
+  .screen.active{display:block}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+  .brand{text-align:center;margin-bottom:6px;color:var(--gold);letter-spacing:.5em;font-size:12px;text-indent:.5em}
+  h1{font-size:24px;text-align:center;font-weight:600;letter-spacing:.12em;margin-bottom:10px}
+  h1 .thin{display:block;font-size:13px;color:var(--ink-dim);letter-spacing:.3em;margin-top:6px;font-weight:400}
+  .lead{text-align:center;color:var(--ink-dim);font-size:14px;margin:14px 4px 24px}
+  .panel{
+    background:linear-gradient(180deg, rgba(46,32,102,.72), rgba(24,16,58,.85));
+    border:1px solid var(--line);border-radius:14px;padding:22px 18px;margin-bottom:20px;
+    box-shadow:0 12px 32px rgba(0,0,0,.45), inset 0 0 24px rgba(143,127,224,.08);
+  }
+  .panel h2{font-size:16px;color:var(--gold);letter-spacing:.14em;margin-bottom:12px;text-align:center;font-weight:600}
+  .panel p{font-size:14px;color:var(--ink)}
+  .panel p.dim{color:var(--ink-dim);font-size:13px}
+  .divider{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--gold-soft)}
+  .divider::before,.divider::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--line),transparent)}
+  .divider span{font-size:11px;letter-spacing:.4em}
+
+  label.flabel{display:block;font-size:13px;color:var(--gold);letter-spacing:.12em;margin:14px 0 6px}
+  input[type="text"]{
+    width:100%;padding:13px 14px;font-size:16px;font-family:inherit;color:var(--ink);
+    background:rgba(8,4,26,.65);border:1px solid var(--line);border-radius:10px;outline:none;
+  }
+  input[type="text"]:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(217,180,91,.18)}
+  input[type="text"]::placeholder{color:#6f6794}
+  .btn{
+    display:block;width:100%;padding:15px 18px;margin-top:18px;font-family:inherit;font-size:16px;
+    letter-spacing:.18em;color:#241a05;background:linear-gradient(180deg,#ecd28a,var(--gold) 55%,#b98f35);
+    border:none;border-radius:999px;cursor:pointer;font-weight:700;
+    box-shadow:0 8px 22px rgba(217,180,91,.28);
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;box-shadow:none;cursor:not-allowed}
+  .btn.ghost{background:transparent;color:var(--gold);border:1px solid var(--gold);box-shadow:none;font-weight:400}
+  .err{color:#ff9d9d;font-size:13px;min-height:1.6em;text-align:center;margin-top:10px}
+  .note{font-size:12px;color:var(--ink-dim);text-align:center;margin-top:14px}
+
+  /* さちこイラスト枠 */
+  .sachiko{text-align:center;margin-bottom:8px}
+  .sachiko img{max-width:230px;width:70%;height:auto;filter:drop-shadow(0 10px 24px rgba(0,0,0,.5))}
+  .sachiko .placeholder{
+    width:210px;height:250px;margin:0 auto;border:1px dashed var(--line);border-radius:12px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+    color:var(--ink-dim);font-size:12px;letter-spacing:.15em;background:rgba(30,20,72,.4);
+  }
+  .sachiko .placeholder .face{font-size:15px;color:var(--gold);letter-spacing:.3em}
+  .speech{
+    position:relative;background:rgba(242,234,216,.96);color:#2c2350;border-radius:12px;
+    padding:14px 16px;font-size:14px;margin:14px 6px 4px;text-align:left;
+  }
+  .speech::before{content:"";position:absolute;top:-8px;left:50%;transform:translateX(-50%);
+    border:9px solid transparent;border-bottom-color:rgba(242,234,216,.96);border-top:none}
+
+  /* カード束（タップ対象。左右2つの半束でリフルシャッフル） */
+  .deck-zone{text-align:center;padding:8px 0 2px}
+  .deck{
+    position:relative;width:148px;height:252px;margin:10px auto;cursor:pointer;user-select:none;
+    -webkit-user-select:none;touch-action:manipulation;
+  }
+  .deck .under{
+    position:absolute;inset:0;transform:translate(6px,6px);border-radius:10px;
+    background:#100a2c;border:1px solid rgba(185,176,208,.28);
+    box-shadow:0 14px 30px rgba(0,0,0,.55);
+  }
+  .deck .half{
+    position:absolute;top:0;width:50%;height:100%;overflow:hidden;
+    transition:transform .3s cubic-bezier(.3,.7,.3,1);
+    box-shadow:0 10px 24px rgba(0,0,0,.45);
+  }
+  .deck .half-l{left:0;border-radius:10px 0 0 10px;transform-origin:50% 100%}
+  .deck .half-r{right:0;border-radius:0 10px 10px 0;transform-origin:50% 100%}
+  .deck .half-in{
+    position:absolute;top:0;width:148px;height:252px;
+    background:
+      radial-gradient(circle at 50% 42%, rgba(217,180,91,.28) 0 26%, transparent 27%),
+      repeating-linear-gradient(45deg, rgba(217,180,91,.10) 0 6px, transparent 6px 12px),
+      linear-gradient(160deg,#31206e,#170d3d);
+  }
+  .deck .half-l .half-in{left:0}
+  .deck .half-r .half-in{right:0}
+  .deck .half::after{ /* 光沢 */
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(115deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.03) 34%, transparent 55%),
+               linear-gradient(0deg, rgba(0,0,0,.18), transparent 30%);
+  }
+  .deck.riffling .half-l{transform:translateX(-36px) rotate(-5deg)}
+  .deck.riffling .half-r{transform:translateX(36px) rotate(5deg)}
+  .deck.settling{animation:settle .26s ease}
+  @keyframes settle{0%{transform:translateY(0)}40%{transform:translateY(3px) scale(1.015)}100%{transform:translateY(0) scale(1)}}
+  .riffle-zone{position:absolute;inset:0;pointer-events:none}
+  .rcard{
+    position:absolute;left:50%;top:30%;width:64px;height:109px;margin-left:-32px;border-radius:6px;
+    border:1px solid var(--gold-soft);box-shadow:0 10px 20px rgba(0,0,0,.5);opacity:0;
+    background:
+      radial-gradient(circle at 50% 42%, rgba(217,180,91,.28) 0 26%, transparent 27%),
+      linear-gradient(160deg,#31206e,#170d3d);
+  }
+  /* 山→捨て札／場へ飛ぶカード（JSで生成） */
+  .fly-card{
+    position:fixed;z-index:80;pointer-events:none;border-radius:9px;border:1px solid var(--gold-soft);
+    background:
+      radial-gradient(circle at 50% 42%, rgba(217,180,91,.28) 0 26%, transparent 27%),
+      repeating-linear-gradient(45deg, rgba(217,180,91,.10) 0 6px, transparent 6px 12px),
+      linear-gradient(160deg,#31206e,#170d3d);
+  }
+  .fly-card::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(115deg, rgba(255,255,255,.16), transparent 55%)}
+  .tap-count{font-size:15px;color:var(--gold);letter-spacing:.14em;min-height:1.8em}
+  .tap-count b{font-size:22px}
+
+  /* 数字選択 */
+  .pile-info{text-align:center;color:var(--ink-dim);font-size:13px;margin-bottom:4px}
+  .pile-info b{color:var(--gold);font-size:15px}
+  .stage{
+    min-height:232px;display:flex;align-items:flex-start;justify-content:center;gap:26px;padding-top:10px;
+  }
+  .mini-pile{position:relative;width:102px;height:174px;flex:none}
+  .mini-pile .layer{position:absolute;inset:0;border-radius:9px;border:1px solid var(--gold-soft);
+    background:radial-gradient(circle at 50% 42%, rgba(217,180,91,.25) 0 24%, transparent 25%),
+      repeating-linear-gradient(45deg, rgba(217,180,91,.08) 0 5px, transparent 5px 10px),
+      linear-gradient(160deg,#31206e,#170d3d);box-shadow:0 10px 20px rgba(0,0,0,.5)}
+  .mini-pile .l2{transform:translate(3px,-3px)}
+  .mini-pile .l3{transform:translate(6px,-6px)}
+  .mini-pile .layer::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    background:linear-gradient(115deg, rgba(255,255,255,.15), rgba(255,255,255,.02) 38%, transparent 58%)}
+  .mini-pile .layer::after{content:"✦";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:22px}
+  .mini-pile .cnt{position:absolute;left:0;right:0;bottom:-26px;text-align:center;font-size:12px;color:var(--ink-dim);z-index:2}
+  .discard-zone{width:102px;flex:none;text-align:center}
+  .discard-stack{position:relative;width:102px;height:174px}
+  .discard-stack .dcard{position:absolute;inset:0;border-radius:9px;border:1px solid rgba(185,176,208,.35);
+    background:radial-gradient(circle at 50% 42%, rgba(217,180,91,.18) 0 24%, transparent 25%),
+      linear-gradient(160deg,#241a52,#120a30);opacity:.6}
+  .discard-zone .lbl{font-size:12px;color:var(--ink-dim);margin-top:4px}
+  .num-row{display:flex;justify-content:center;gap:10px;margin:16px 0 4px}
+  .num-btn{
+    width:52px;height:52px;border-radius:50%;border:1px solid var(--gold);background:rgba(8,4,26,.6);
+    color:var(--gold);font-size:20px;font-family:inherit;cursor:pointer;
+  }
+  .num-btn:active{background:rgba(217,180,91,.25)}
+  .num-btn:disabled{opacity:.3;cursor:not-allowed}
+  .field-cards{display:flex;justify-content:center;gap:12px;margin-top:18px;min-height:186px}
+  .field-slot{width:82px;text-align:center}
+  .field-slot .pos-label{font-size:11px;color:var(--gold);letter-spacing:.08em;margin-bottom:6px;min-height:2.6em}
+  .back-card{
+    position:relative;width:82px;height:140px;border-radius:9px;border:1px solid var(--gold-soft);margin:0 auto;
+    background:radial-gradient(circle at 50% 42%, rgba(217,180,91,.28) 0 24%, transparent 25%),
+      repeating-linear-gradient(45deg, rgba(217,180,91,.08) 0 5px, transparent 5px 10px),
+      linear-gradient(160deg,#31206e,#170d3d);
+    display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:20px;
+    box-shadow:0 10px 20px rgba(0,0,0,.5);
+  }
+  .back-card:not(.empty)::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    background:linear-gradient(115deg, rgba(255,255,255,.15), rgba(255,255,255,.02) 38%, transparent 58%)}
+  .back-card.empty{background:rgba(20,12,50,.35);border-style:dashed;color:#5d5484;box-shadow:none}
+  .placed{animation:placeIn .35s ease both}
+  @keyframes placeIn{from{transform:scale(.94)}to{transform:scale(1)}}
+
+  /* 結果 */
+  .timer{text-align:center;font-size:13px;color:var(--gold);letter-spacing:.14em;margin-bottom:14px}
+  .result-card{margin-bottom:22px}
+  .flip-wrap{position:relative;z-index:0;perspective:900px;width:176px;margin:6px auto 18px;cursor:pointer}
+  .flip-wrap::before{ /* 地面の影（めくる途中で縮む） */
+    content:"";position:absolute;left:5%;right:5%;bottom:-15px;height:22px;z-index:-1;
+    background:radial-gradient(50% 50% at 50% 50%, rgba(0,0,0,.55), transparent 70%);
+    border-radius:50%;opacity:.85;
+  }
+  .flip-wrap.open::before{animation:shadowPulse .95s ease}
+  @keyframes shadowPulse{0%{transform:scaleX(1);opacity:.85}45%{transform:scaleX(.66);opacity:.5}100%{transform:scaleX(1);opacity:.85}}
+  .flip-inner{position:relative;width:176px;height:300px;transform-style:preserve-3d;transition:transform .95s cubic-bezier(.3,.65,.25,1);will-change:transform}
+  .flip-wrap.open .flip-inner{transform:rotateY(180deg)}
+  .flip-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:12px;overflow:hidden}
+  .flip-face::after{ /* めくる途中で光が走る */
+    content:"";position:absolute;inset:0;pointer-events:none;z-index:3;
+    background:linear-gradient(115deg, transparent 32%, rgba(255,255,255,.38) 48%, rgba(255,255,255,.06) 56%, transparent 72%);
+    transform:translateX(-130%);
+  }
+  .flip-wrap.open .flip-face{animation:faceBright .95s ease}
+  .flip-wrap.open .flip-face::after{animation:sheenSweep .95s ease-out .05s both}
+  @keyframes sheenSweep{from{transform:translateX(-130%)}to{transform:translateX(130%)}}
+  @keyframes faceBright{0%,100%{filter:brightness(1)}45%{filter:brightness(1.16)}}
+  .flip-back{
+    border:1px solid var(--gold-soft);
+    background:radial-gradient(circle at 50% 42%, rgba(217,180,91,.3) 0 22%, transparent 23%),
+      repeating-linear-gradient(45deg, rgba(217,180,91,.09) 0 6px, transparent 6px 12px),
+      linear-gradient(160deg,#31206e,#170d3d);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--gold);
+  }
+  .flip-back::before{content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(115deg, rgba(255,255,255,.15), rgba(255,255,255,.02) 38%, transparent 58%)}
+  .flip-back .star-mark{position:relative;z-index:1;font-size:40px;text-shadow:0 0 16px rgba(217,180,91,.85)}
+  .flip-back .tap-hint{position:absolute;z-index:1;bottom:12px;left:50%;transform:translateX(-50%);white-space:nowrap;
+    font-size:11px;letter-spacing:.24em;color:var(--ink);background:rgba(8,4,26,.55);
+    border:1px solid rgba(217,180,91,.4);border-radius:999px;padding:4px 12px 4px 15px}
+  .flip-front{
+    transform:rotateY(180deg);border:1px solid var(--gold);
+    background:linear-gradient(180deg,#f4ecd7,#e3d3a8);color:#2c2350;
+    display:flex;flex-direction:column;align-items:center;padding:14px 10px;text-align:center;
+    box-shadow:inset 0 0 0 5px #f4ecd7, inset 0 0 0 6px rgba(140,110,40,.55);
+  }
+  .flip-front .roman{font-size:13px;letter-spacing:.3em;color:#7a5f1e}
+  .flip-front .card-img{display:none;width:100%;height:172px;object-fit:cover;border-radius:6px;
+    border:1px solid rgba(140,110,40,.65);margin:4px 0 2px;box-shadow:0 2px 8px rgba(44,35,80,.35)}
+  .flip-front .card-img.ok{display:block}
+  .flip-front .card-img.ok ~ .symbol{display:none}
+  .flip-front .symbol{font-size:56px;line-height:1.25;margin:8px 0 2px;color:#3a2c66}
+  .flip-front .cname{font-size:19px;font-weight:700;letter-spacing:.1em}
+  .flip-front .orient{font-size:12px;color:#7a5f1e;letter-spacing:.2em;margin-top:4px}
+  .flip-front.reversed .art{transform:rotate(180deg)}
+  .reading{display:none;background:rgba(10,5,30,.55);border:1px solid rgba(217,180,91,.3);border-radius:12px;padding:16px 15px;font-size:14px}
+  .reading.show{display:block;animation:fadeIn .7s ease both}
+  .reading .r-title{color:var(--gold);font-size:14px;letter-spacing:.1em;margin-bottom:8px;text-align:center}
+
+  /* アップセルバナー */
+  .upsell{
+    border:1px solid var(--gold);border-radius:14px;padding:18px 16px;margin:24px 0 8px;text-align:center;
+    background:linear-gradient(180deg, rgba(84,60,10,.35), rgba(30,20,72,.6));
+  }
+  .upsell .u-title{color:var(--gold);font-size:16px;letter-spacing:.1em;margin-bottom:8px}
+  .upsell p{font-size:13px;color:var(--ink)}
+  .mgmt{font-size:24px;letter-spacing:.22em;color:var(--gold);text-align:center;margin:10px 0 2px;font-weight:700}
+  .copy-row{display:flex;gap:10px;justify-content:center;margin-top:10px}
+  .copy-row .btn{width:auto;padding:11px 22px;font-size:14px;margin-top:0}
+  .done-mark{text-align:center;font-size:15px;color:var(--gold);letter-spacing:.3em;margin:26px 0 6px}
+  .summary{font-size:14px}
+  .summary li{list-style:none;padding:9px 2px;border-bottom:1px solid rgba(217,180,91,.22)}
+  .summary li b{color:var(--gold);font-weight:600}
+  .foot-note{text-align:center;font-size:11px;color:#6f6794;margin-top:26px;letter-spacing:.1em}
+
+  /* カード裏面の実画像（assets/card-back.jpg）が読み込めた場合だけ差し替え。
+     読み込み失敗時は上のCSS表現のまま動作する（body.has-cardimg が付かない） */
+  body.has-cardimg .half-in,
+  body.has-cardimg .mini-pile .layer,
+  body.has-cardimg .back-card:not(.empty),
+  body.has-cardimg .flip-back,
+  body.has-cardimg .rcard,
+  body.has-cardimg .fly-card{
+    background-image:url("assets/card-back.jpg");
+    background-size:cover;background-position:center;background-repeat:no-repeat;
+  }
+  body.has-cardimg .discard-stack .dcard{
+    background-image:url("assets/card-back.jpg");
+    background-size:cover;background-position:center;background-repeat:no-repeat;
+    opacity:.92;filter:brightness(.72) saturate(.85);
+  }
+  body.has-cardimg .mini-pile .layer::after{display:none}
+  body.has-cardimg .back-card .slot-mark{display:none}
+  body.has-cardimg .flip-back .star-mark{display:none}
+</style>
+</head>
+<body>
+<div id="stars"></div>
+<div class="moon"></div>
+<div class="wrap">
+
+  <!-- 画面1：パス入力 -->
+  <section class="screen active" id="scr-pass">
+    <div class="brand">ほしよみ堂</div>
+    <h1>片思いタロット鑑定<span class="thin">― あなただけの、一度きりの鑑定 ―</span></h1>
+    <p class="lead">ご購入ありがとうございます。<br>お渡ししたワンタイムパスを入力してください。</p>
+    <div class="panel">
+      <h2>ワンタイムパス</h2>
+      <input type="text" id="pass-input" placeholder="例：DEMO-0000" autocomplete="off" autocapitalize="characters">
+      <div class="err" id="pass-err"></div>
+      <button class="btn" id="pass-btn">鑑定をはじめる</button>
+      <p class="note">パスは一度だけ使えます。入力すると鑑定が始まります。</p>
+    </div>
+    <p class="foot-note">ほしよみ堂｜結果は傾向としてお伝えするもので、将来を断定するものではありません</p>
+  </section>
+
+  <!-- 画面2：導入 -->
+  <section class="screen" id="scr-intro">
+    <div class="brand">ほしよみ堂</div>
+    <h1>鑑定の前に</h1>
+    <div class="sachiko">
+      <img src="assets/sachiko-deck.png" alt="カード束を差し出すさちこ" id="sachiko-img">
+      <div class="placeholder" id="sachiko-ph" style="display:none">
+        <div class="face">さ ち こ</div>
+        <div>カード束を差し出すさちこ<br>（イラスト準備中）</div>
+      </div>
+      <div class="speech">ようこそ、ほしよみ堂へ。カードはもう、あなたとあの人のことを待っています。まずは深呼吸をして、あの人の笑顔を思い浮かべてくださいね。</div>
+    </div>
+    <button class="btn" id="intro-btn">次へ進む</button>
+  </section>
+
+  <!-- 画面3：名前タップ（シャッフル） -->
+  <section class="screen" id="scr-shuffle">
+    <div class="brand">ほしよみ堂</div>
+    <h1>カードをシャッフル</h1>
+    <div class="panel">
+      <p>あの人のお名前を、ひらがなで入力してください。その文字の数だけ、カード束をタップしてシャッフルします。</p>
+      <label class="flabel" for="name-input">あの人の名前（ふりがな）</label>
+      <input type="text" id="name-input" placeholder="例：やまだたろう" autocomplete="off">
+      <button class="btn ghost" id="name-btn">この名前でシャッフルを始める</button>
+    </div>
+    <div id="tap-zone" style="display:none">
+      <p class="lead">あの人の笑顔を思い浮かべながら、<br>ゆっくりタップしてください。</p>
+      <div class="deck-zone">
+        <div class="deck" id="deck">
+          <div class="under"></div>
+          <div class="half half-l"><div class="half-in"></div></div>
+          <div class="half half-r"><div class="half-in"></div></div>
+          <div class="riffle-zone" id="riffle-zone"></div>
+        </div>
+        <div class="tap-count" id="tap-count"></div>
+      </div>
+      <button class="btn" id="shuffle-done-btn" disabled>完了</button>
+    </div>
+  </section>
+
+  <!-- 画面4：数字選択×3 -->
+  <section class="screen" id="scr-draw">
+    <div class="brand">ほしよみ堂</div>
+    <h1>カードを引く</h1>
+    <p class="pile-info" id="pile-info"></p>
+    <p class="lead" id="draw-lead" style="margin:6px 4px 8px">直感で数字をひとつ選んでください。</p>
+    <div class="stage">
+      <div class="mini-pile" id="mini-pile">
+        <div class="layer l3"></div>
+        <div class="layer l2"></div>
+        <div class="layer l1"></div>
+        <div class="cnt" id="pile-cnt"></div>
+      </div>
+      <div class="discard-zone">
+        <div class="discard-stack" id="discard-stack"></div>
+        <div class="lbl">捨て札</div>
+      </div>
+    </div>
+    <div class="num-row" id="num-row"></div>
+    <div class="field-cards" id="field-cards"></div>
+  </section>
+
+  <!-- 画面5：結果 -->
+  <section class="screen" id="scr-result">
+    <div class="brand">ほしよみ堂</div>
+    <h1>鑑定結果</h1>
+    <div class="timer" id="timer"></div>
+    <p class="lead">カードをタップすると、1枚ずつ開きます。</p>
+    <div id="result-list"></div>
+    <div class="upsell">
+      <div class="u-title">もっと詳しく知りたい方へ</div>
+      <p>この3枚の結果と、あなたの具体的なお悩みを掛け合わせた<br><b>精密鑑定（＋1,000円）</b>をご用意しています。<br>お申し込みの際は、下の管理ナンバーをお知らせください。<br>※精密鑑定のご注文は、この鑑定から<b>1ヶ月以内</b>にお願いします。</p>
+      <div class="mgmt" id="mgmt-banner">―</div>
+      <div class="copy-row">
+        <button class="btn" id="copy-banner-btn">管理ナンバーをコピー</button>
+      </div>
+    </div>
+    <button class="btn" id="finish-btn">鑑定を完了する</button>
+    <p class="note">完了する、または30分が経つと、この画面の結果は見えなくなります。<br>鑑定文の全文とPDFは、このあとココナラのトークルームにもお届けします。</p>
+  </section>
+
+  <!-- 画面6：完了 -->
+  <section class="screen" id="scr-done">
+    <div class="brand">ほしよみ堂</div>
+    <div class="done-mark">― 鑑定終了 ―</div>
+    <h1>ありがとうございました</h1>
+    <p class="lead">今回の鑑定は終了しました。<br>結果をもう一度確かめたい方は、下の管理ナンバーをお控えください。<br>鑑定文の全文とPDFは、ココナラのトークルームにもお届けします。</p>
+    <div class="panel">
+      <h2>管理ナンバー</h2>
+      <div class="mgmt" id="mgmt-done">―</div>
+      <ul class="summary" id="done-summary"></ul>
+      <div class="copy-row">
+        <button class="btn" id="copy-done-btn">管理ナンバーと結果をコピー</button>
+      </div>
+      <div class="divider"><span>✦</span></div>
+      <p><b style="color:var(--gold)">精密鑑定（＋1,000円）のご案内</b><br>
+      今回の3枚の結果と、あなたの細かいお悩みを掛け合わせて、「これからどうすれば明るい未来に近づけるか」を具体的にお伝えする個別鑑定です。お申し込みの際は、この管理ナンバーを提示してください。<br>※ご注文は、この鑑定から<b>1ヶ月以内</b>にお願いします（1ヶ月を過ぎると、管理ナンバーの記録は消去されます）。</p>
+    </div>
+    <p class="foot-note">ほしよみ堂｜あなたの恋が素敵な形で実ることを、心より応援しております</p>
+  </section>
+
+</div>
+
+<audio id="bgm" src="assets/bgm-tarot.m4a" loop preload="metadata"></audio>
+<button id="bgm-toggle" style="position:fixed;right:10px;bottom:10px;z-index:50;background:rgba(20,16,40,.75);color:#d9b45b;border:1px solid rgba(217,180,91,.5);border-radius:999px;padding:6px 14px;font-size:12px;cursor:pointer">音 OFF</button>
+
+<script>
+"use strict";
+/* ---------- BGM（タロット用・ひー君提供） ---------- */
+const bgmEl = document.getElementById("bgm");
+bgmEl.volume = 0.35;
+let bgmOn = false;
+function bgmStart(){
+  if(bgmOn) return;
+  bgmEl.play().then(()=>{ bgmOn = true; document.getElementById("bgm-toggle").textContent = "音 ON"; }).catch(()=>{});
+}
+document.getElementById("bgm-toggle").addEventListener("click", ()=>{
+  if(bgmOn){ bgmEl.pause(); bgmOn = false; document.getElementById("bgm-toggle").textContent = "音 OFF"; }
+  else { bgmStart(); }
+});
+</script>
+
+<script>
+"use strict";
+/* ============================================================
+   ほしよみ堂 片思いタロット鑑定アプリ（試作）
+   - パス照合は verifyPass() に分離。GAS_URL（ウェブアプリのURL）が
+     設定されていればサーバー側で照合し、未設定の間は試作用の
+     ダミーパス（DEMO-0000 のみ有効）で動作する。
+   - 鑑定文テンプレは templates.json があれば読み込み、なければ内蔵ダミーを使う。
+   ============================================================ */
+
+/* ---------- カード定義（大アルカナ22枚） ---------- */
+const CARDS = [
+  {id:"fool",       num:"0",    roman:"0",     name:"愚者",     symbol:"∞"},
+  {id:"magician",   num:"I",    roman:"I",     name:"魔術師",   symbol:"✦"},
+  {id:"priestess",  num:"II",   roman:"II",    name:"女教皇",   symbol:"☽"},
+  {id:"empress",    num:"III",  roman:"III",   name:"女帝",     symbol:"♀"},
+  {id:"emperor",    num:"IV",   roman:"IV",    name:"皇帝",     symbol:"♛"},
+  {id:"hierophant", num:"V",    roman:"V",     name:"教皇",     symbol:"†"},
+  {id:"lovers",     num:"VI",   roman:"VI",    name:"恋人",     symbol:"♡"},
+  {id:"chariot",    num:"VII",  roman:"VII",   name:"戦車",     symbol:"➤"},
+  {id:"strength",   num:"VIII", roman:"VIII",  name:"力",       symbol:"∞"},
+  {id:"hermit",     num:"IX",   roman:"IX",    name:"隠者",     symbol:"✧"},
+  {id:"fortune",    num:"X",    roman:"X",     name:"運命の輪", symbol:"◎"},
+  {id:"justice",    num:"XI",   roman:"XI",    name:"正義",     symbol:"秤"},
+  {id:"hanged",     num:"XII",  roman:"XII",   name:"吊るされた男", symbol:"△"},
+  {id:"death",      num:"XIII", roman:"XIII",  name:"死神",     symbol:"✝"},
+  {id:"temperance", num:"XIV",  roman:"XIV",   name:"節制",     symbol:"♒"},
+  {id:"devil",      num:"XV",   roman:"XV",    name:"悪魔",     symbol:"♠"},
+  {id:"tower",      num:"XVI",  roman:"XVI",   name:"塔",       symbol:"⚡"},
+  {id:"star",       num:"XVII", roman:"XVII",  name:"星",       symbol:"★"},
+  {id:"moon",       num:"XVIII",roman:"XVIII", name:"月",       symbol:"☾"},
+  {id:"sun",        num:"XIX",  roman:"XIX",   name:"太陽",     symbol:"☀"},
+  {id:"judgement",  num:"XX",   roman:"XX",    name:"審判",     symbol:"♪"},
+  {id:"world",      num:"XXI",  roman:"XXI",   name:"世界",     symbol:"❀"}
+];
+const POSITIONS = [
+  {key:1, label:"① あなたの気持ち",     title:"現在のあなたの本音・状態"},
+  {key:2, label:"② あの人の気持ち",     title:"今のあの人の気持ち・あなたへの印象"},
+  {key:3, label:"③ 未来、これから",     title:"この先1〜3ヶ月の展開・アドバイス"}
+];
+const PILE_SIZES = [7, 7, 8];
+
+/* ---------- 内蔵ダミーテンプレ ----------
+   形式: TEMPLATES[cardId][position][ "up" | "rev" ] = 文章
+   月(正)①・節制(正)②・星(正)③ は本人のトーン見本に沿った文。
+   それ以外は汎用フォールバック文で代用する（templates.json で差し替え可能）。 */
+const FALLBACK = {
+  1:{up:"今のあなたは、気持ちが前に出やすく、素直な本音がこぼれやすい状態です。嬉しいことも不安なことも大きく感じているはずです。まずはその気持ちを責めず、「それだけ真剣なんだ」と認めてあげてください。",
+     rev:"今のあなたは、本音を飲み込んで疲れが溜まっている状態かもしれません。平気なふりを続けると、ふとした瞬間に気持ちが溢れてしまいます。今日は少しだけ、自分の心を休ませてあげてください。"},
+  2:{up:"あの人は、あなたといると自然体でいられる心地よさを感じています。急いで関係を変えるより、今のペースを大切にしたいという慎重さも見えますが、あなたは決して「どうでもいい存在」ではありません。",
+     rev:"あの人は今、自分のことで少し余裕がない様子です。あなたへの気持ちが冷めたというより、距離の詰め方に戸惑っている段階です。焦って答えを求めるより、穏やかな接し方を続けることが信頼に繋がります。"},
+  3:{up:"今後1〜3ヶ月の間に、2人の距離が自然と縮まるきっかけが訪れそうです。駆け引きをせず、小さな素直さを出すことが鍵になります。シンプルで明るい本音を、そのまま伝えてみてください。",
+     rev:"今後1〜3ヶ月は、急いで動くより流れを待つ時期です。焦りからの一歩は空回りしやすいので、まずは自分の日常を整えることに力を使ってください。その落ち着きが、結果的にあの人の目に魅力として映ります。"}
+};
+const TEMPLATES = {
+  moon:{1:{up:"「月」のカードは、霧の中で先が見えず、不安と想像が膨らんでいる状態を表しています。今のあなたは、彼からの連絡が少し遅れただけで「嫌われたかな」「他にいい人がいるのかも」と悪い方へ考えすぎてしまったり、嫌われたくない一心で本音を飲み込んでしまったりしていませんか。でも、それはあなたがそれだけ真剣に彼を想っている証拠です。まずは「不安になって当然なんだ」と、ご自身の心を責めないであげてくださいね。"}},
+  temperance:{2:{up:"お相手の気持ちに出たのは「節制」のカードです。これは「あなたといると心が落ち着く」「無理をせず自然体でいられる心地よい相手」という、とてもポジティブなサインです。ただ同時に、「今は急いで関係を変えるより、この心地よいペースを大切にしたい」という慎重さも表れています。彼にとってあなたは決して「どうでもいい存在」や「遊び相手」ではありません。むしろ、他の人には見せない素の自分を出せる、信頼できる特別な存在として見ていますよ。"}},
+  star:{3:{up:"未来とアドバイスの位置には、希望を象徴する「星」のカードが出ました。今後1〜3ヶ月の間に、今のモヤモヤがすっと晴れて、2人の距離が自然と縮まる嬉しいきっかけが訪れます。彼との関係を一歩進めるためのアドバイスは、「駆け引きをせず、小さな素直さを出すこと」です。「忙しいよね？」「迷惑じゃない？」と遠慮したLINEを送りがちですが、彼には「話すと楽しい」「またご飯行きたいな」と、シンプルで明るい本音をそのまま伝えてみてください。あなたの素直な笑顔や言葉が、彼の慎重な背中を優しく押す一番の鍵になります。"}}
+};
+function templateFor(cardId, position, orient){
+  const t = TEMPLATES[cardId];
+  if(t && t[position] && t[position][orient]) return t[position][orient];
+  return FALLBACK[position][orient];
+}
+/* templates.json があれば読み込んでマージする（同一キー形式） */
+fetch("templates.json").then(r=>{ if(!r.ok) throw 0; return r.json(); })
+  .then(j=>{ if(j && typeof j==="object"){ for(const k in j){ TEMPLATES[k]=Object.assign({}, TEMPLATES[k], j[k]); } } })
+  .catch(()=>{ /* 無ければ内蔵ダミーのまま */ });
+
+/* ---------- 状態 ---------- */
+const state = {
+  piles: [],        // [ [card,...] x3 ]
+  results: [],      // {card, orient, position}
+  mgmtNo: "",
+  pass: "",
+  resultStartedAt: null,
+  timerId: null,
+  openedCount: 0
+};
+
+/* ---------- 画面遷移 ---------- */
+function show(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  window.scrollTo(0,0);
+}
+
+/* ---------- 星空（瞬き＋ゆっくり漂う粒子） ---------- */
+(function makeStars(){
+  const box = document.getElementById("stars");
+  function add(cls, n, isDust){
+    for(let i=0;i<n;i++){
+      const s=document.createElement("div");
+      s.className=cls;
+      const sz = isDust? (5+Math.random()*6) : (Math.random()<0.85 ? 2 : 3);
+      s.style.width=sz+"px"; s.style.height=sz+"px";
+      s.style.left=(Math.random()*100)+"%";
+      s.style.top=(Math.random()*100)+"%";
+      s.style.animationDelay=(Math.random()*3.4)+"s";
+      s.style.setProperty("--dx",(Math.random()*44-22).toFixed(1)+"px");
+      s.style.setProperty("--dy",(Math.random()*30-15).toFixed(1)+"px");
+      s.style.setProperty("--ddur",(16+Math.random()*20).toFixed(1)+"s");
+      box.appendChild(s);
+    }
+  }
+  add("star", 64, false);
+  add("dust", 10, true);
+})();
+
+/* ---------- カード裏面の実画像プリロード ----------
+   読めたら body.has-cardimg を付けてCSSを実画像に差し替える。
+   失敗したら何もしない（従来のCSS表現のまま動作する）。 */
+(function preloadCardBack(){
+  const img = new Image();
+  img.onload = ()=> document.body.classList.add("has-cardimg");
+  img.onerror = ()=> document.body.classList.add("no-cardimg");
+  img.src = "assets/card-back.jpg";
+})();
+
+/* ---------- さちこイラストのプレースホルダ ---------- */
+document.getElementById("sachiko-img").addEventListener("error", function(){
+  this.style.display="none";
+  document.getElementById("sachiko-ph").style.display="flex";
+});
+
+/* ============================================================
+   パス照合（サーバー役＝GASのウェブアプリと通信）
+   - GAS_URL が空の間は試作用の動作（ダミーパス DEMO-0000 のみ有効）。
+   - GAS_URL にウェブアプリのURLを貼ると、サーバー側で
+     「未使用なら使用済みにしてOK／使用済み・存在しないはNG」の
+     本物の照合に切り替わります。
+   ============================================================ */
+const GAS_URL = "https://script.google.com/macros/s/AKfycbxga6PvCXF5pDlwxhxQ9gQKBNcXz0t-jlijSlNXEm_HL_SbQqwjxlZc1RHhhG4jo7m1/exec"; /* 2026-12-16 本人設置・動作確認済み */
+const DEMO_PASS = "DEMO-0000"; /* 試作用ダミーパス（GAS_URL未設定の時だけ有効） */
+function verifyPass(pass){
+  const p = String(pass).trim().toUpperCase();
+  if(!GAS_URL){
+    return Promise.resolve(p === DEMO_PASS);
+  }
+  return fetch(GAS_URL, {
+    method: "POST",
+    headers: {"Content-Type": "text/plain"},
+    body: JSON.stringify({action:"verify", pass:p})
+  })
+  .then(r => r.json())
+  .then(j => !!(j && j.ok))
+  .catch(() => false);
+}
+document.getElementById("pass-btn").addEventListener("click", async ()=>{
+  const v = document.getElementById("pass-input").value;
+  const err = document.getElementById("pass-err");
+  if(!v.trim()){ err.textContent="パスを入力してください。"; return; }
+  state.pass = v.trim().toUpperCase();
+  const ok = await verifyPass(v);
+  if(!ok){ err.textContent="パスが確認できませんでした。お渡ししたパスをご確認ください。"; return; }
+  err.textContent="";
+  bgmStart();
+  prepareDeck();
+  show("scr-intro");
+});
+document.getElementById("pass-input").addEventListener("keydown", e=>{
+  if(e.key==="Enter") document.getElementById("pass-btn").click();
+});
+
+/* ---------- 山の準備：22枚シャッフル→7/7/8 ---------- */
+function prepareDeck(){
+  const deck = CARDS.slice();
+  for(let i=deck.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [deck[i],deck[j]]=[deck[j],deck[i]];
+  }
+  state.piles = [ deck.slice(0,7), deck.slice(7,14), deck.slice(14,22) ];
+  state.results = [];
+  state.openedCount = 0;
+  state.mgmtNo = makeMgmtNo();
+}
+function makeMgmtNo(){
+  const letter = "ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(Math.random()*24)];
+  const n = 1000 + Math.floor(Math.random()*9000);
+  return letter + "-" + n;
+}
+
+/* ---------- 導入 → 名前タップ ---------- */
+document.getElementById("intro-btn").addEventListener("click", ()=> show("scr-shuffle"));
+
+let tapTarget = 0, tapDone = 0;
+document.getElementById("name-btn").addEventListener("click", ()=>{
+  const name = document.getElementById("name-input").value.replace(/[\s　]/g,"");
+  if(!name){ alert("あの人の名前（ふりがな）を入力してください。"); return; }
+  tapTarget = Array.from(name).length;
+  tapDone = 0;
+  document.getElementById("tap-zone").style.display="block";
+  document.getElementById("shuffle-done-btn").disabled = true;
+  updateTapCount();
+  document.getElementById("tap-zone").scrollIntoView({behavior:"smooth"});
+});
+function updateTapCount(){
+  const el = document.getElementById("tap-count");
+  const rest = tapTarget - tapDone;
+  el.innerHTML = rest>0
+    ? "あと <b>"+rest+"</b> 回"
+    : "シャッフル完了です。「完了」を押してください。";
+}
+/* ---------- リフルシャッフル（1タップ＝1回） ----------
+   束が左右2つに分かれ、内側の端からカードが交互にパラパラと
+   中央へ落ちて重なり合う。アニメーション中もタップ回数は数える。 */
+let riffling = false;
+function runRiffle(){
+  riffling = true;
+  const d = document.getElementById("deck");
+  const zone = document.getElementById("riffle-zone");
+  d.classList.add("riffling");
+  const N = 6;
+  for(let i=0;i<N;i++){
+    const c = document.createElement("div");
+    c.className = "rcard";
+    const fromLeft = i%2===0;
+    const sx = fromLeft? -46: 46;
+    const sr = fromLeft? -10: 10;
+    const ex = (Math.random()*16-8).toFixed(1);
+    const er = (Math.random()*14-7).toFixed(1);
+    zone.appendChild(c);
+    if(c.animate){
+      c.animate([
+        {transform:"translate("+sx+"px,-26px) rotate("+sr+"deg)", opacity:0},
+        {transform:"translate("+sx+"px,-17px) rotate("+sr+"deg)", opacity:1, offset:.2},
+        {transform:"translate("+ex+"px,58px) rotate("+er+"deg)", opacity:1}
+      ], {duration:240, delay:110+i*65, easing:"cubic-bezier(.45,.05,.75,.55)", fill:"both"});
+    } else {
+      c.style.opacity = 1;
+    }
+  }
+  const total = 110 + (N-1)*65 + 240;
+  setTimeout(()=>{
+    zone.innerHTML = "";
+    d.classList.remove("riffling");
+    d.classList.add("settling");
+    setTimeout(()=>{ d.classList.remove("settling"); riffling = false; }, 280);
+  }, total + 80);
+}
+document.getElementById("deck").addEventListener("click", ()=>{
+  if(tapTarget===0 || tapDone>=tapTarget) return;
+  tapDone++;
+  if(navigator.vibrate) navigator.vibrate(15);
+  updateTapCount();
+  if(tapDone>=tapTarget) document.getElementById("shuffle-done-btn").disabled = false;
+  if(!riffling) runRiffle();
+});
+document.getElementById("shuffle-done-btn").addEventListener("click", ()=>{
+  buildFieldSlots();
+  startDrawRound(0);
+  show("scr-draw");
+});
+</script>
+
+<script>
+"use strict";
+/* ---------- 数字選択（3ラウンド） ---------- */
+let drawRound = 0; // 0,1,2
+let drawing = false;
+
+function buildFieldSlots(){
+const fc = document.getElementById("field-cards");
+fc.innerHTML = "";
+POSITIONS.forEach(p=>{
+const d = document.createElement("div");
+d.className = "field-slot";
+d.innerHTML = '<div class="pos-label">'+p.label+'</div><div class="back-card empty" id="slot-'+p.key+'"><span class="slot-mark">―</span></div>';
+fc.appendChild(d);
+});
+}
+
+function startDrawRound(r){
+drawRound = r;
+const pos = POSITIONS[r];
+const pile = state.piles[r];
+document.getElementById("pile-info").innerHTML =
+"<b>"+pos.label+"</b> のカードを引きます（山"+(r+1)+"："+pile.length+"枚）";
+document.getElementById("pile-cnt").textContent = "残り "+pile.length+" 枚";
+document.getElementById("discard-stack").innerHTML = "";
+document.getElementById("draw-lead").textContent =
+"直感で、1から"+pile.length+"の数字をひとつ選んでください。";
+/* 数字ボタンは山の枚数ぶん（1回目1〜7／2回目1〜7／3回目1〜8）を生成 */
+const row = document.getElementById("num-row");
+row.innerHTML = "";
+for(let i=1;i<=pile.length;i++){
+const b = document.createElement("button");
+b.className = "num-btn";
+b.dataset.n = i;
+b.textContent = i;
+b.addEventListener("click", ()=>{
+if(drawing) return;
+drawCard(parseInt(b.dataset.n, 10));
+});
+row.appendChild(b);
+}
+}
+
+/* カードを fromEl の中心から toEl の中心へ、弧を描いて飛ばす。
+   中間で少し浮き上がって影が濃くなり、自然な減速で着地する。 */
+function flyCard(fromEl, toEl, opts){
+opts = opts || {};
+return new Promise(resolve=>{
+let fr, tr;
+try{ fr = fromEl.getBoundingClientRect(); tr = toEl.getBoundingClientRect(); }
+catch(e){ resolve(); return; }
+if(!fr || !tr || !fr.width || !tr.width){ resolve(); return; }
+const el = document.createElement("div");
+el.className = "fly-card";
+el.style.width = fr.width+"px";
+el.style.height = fr.height+"px";
+el.style.left = (fr.left + fr.width/2)+"px";
+el.style.top = (fr.top + fr.height/2)+"px";
+el.style.transform = "translate(-50%,-50%)";
+document.body.appendChild(el);
+const dx = (tr.left + tr.width/2) - (fr.left + fr.width/2);
+const dy = (tr.top + tr.height/2) - (fr.top + fr.height/2);
+const rot = opts.rot || 0;
+const lift = (opts.lift!=null)? opts.lift : 44;
+const endScale = Math.max(.4, Math.min(1.2, tr.width/fr.width));
+const base = "translate(-50%,-50%) ";
+if(!el.animate){ el.remove(); resolve(); return; }
+const anim = el.animate([
+{transform: base+"translate(0px,0px) rotate(0deg) scale(1)", boxShadow:"0 8px 18px rgba(0,0,0,.45)"},
+{transform: base+"translate("+(dx*.5)+"px,"+(dy*.5 - lift)+"px) rotate("+(rot*.55)+"deg) scale(1.05)", boxShadow:"0 24px 36px rgba(0,0,0,.55)", offset:.55},
+{transform: base+"translate("+dx+"px,"+dy+"px) rotate("+rot+"deg) scale("+endScale+")", boxShadow:"0 6px 14px rgba(0,0,0,.4)"}
+], {duration: opts.duration || 480, easing:"cubic-bezier(.25,.7,.3,1)", fill:"forwards"});
+let doneCalled = false;
+const done = ()=>{ if(doneCalled) return; doneCalled = true; try{ el.remove(); }catch(e){} resolve(); };
+if(anim.finished && anim.finished.then){ anim.finished.then(done).catch(done); }
+setTimeout(done, (opts.duration || 480) + 60);
+});
+}
+
+function updatePileCount(){
+document.getElementById("pile-cnt").textContent = "残り "+state.piles[drawRound].length+" 枚";
+}
+function addDiscardCard(stack, rot){
+const d = document.createElement("div");
+d.className = "dcard";
+d.style.transform = "rotate("+rot+"deg)";
+stack.appendChild(d);
+}
+
+function drawCard(n){
+drawing = true;
+document.querySelectorAll(".num-btn").forEach(b=> b.disabled=true);
+const pile = state.piles[drawRound];
+const stack = document.getElementById("discard-stack");
+const pileEl = document.getElementById("mini-pile");
+let step = 0;
+
+function next(){
+if(step < n-1){
+/* 選んだ枚目の手前までを1枚ずつ、弧を描いて捨て札へ */
+pile.shift();
+updatePileCount();
+const rot = Math.round(Math.random()*12-6);
+flyCard(pileEl, stack, {rot:rot, duration:430, lift:40}).then(()=> addDiscardCard(stack, rot));
+step++;
+setTimeout(next, 300);
+} else {
+/* 選んだ枚目＝結果カード（弧を描いて場へ、裏向き） */
+const card = pile.shift();
+const orient = Math.random() < 0.5? "up": "rev";
+state.results[drawRound] = {card:card, orient:orient, position:POSITIONS[drawRound].key};
+updatePileCount();
+const slot = document.getElementById("slot-"+POSITIONS[drawRound].key);
+flyCard(pileEl, slot, {rot:0, duration:540, lift:58}).then(()=>{
+slot.className = "back-card placed";
+slot.innerHTML = '<span class="slot-mark">✦</span>';
+});
+if(navigator.vibrate) navigator.vibrate(25);
+/* 選んだ1枚以外は、残りも全部その山から捨て札へ */
+setTimeout(discardRest, 580);
+}
+}
+function discardRest(){
+if(pile.length > 0){
+pile.shift();
+updatePileCount();
+const rot = Math.round(Math.random()*12-6);
+flyCard(pileEl, stack, {rot:rot, duration:300, lift:28}).then(()=> addDiscardCard(stack, rot));
+setTimeout(discardRest, 170);
+} else {
+setTimeout(()=>{
+drawing = false;
+if(drawRound < 2){ startDrawRound(drawRound+1);}
+else { setTimeout(showResult, 650);}
+}, 420);
+}
+}
+next();
+}
+
+/* ---------- 結果表示 ---------- */
+function showResult(){
+buildResults();
+state.resultStartedAt = Date.now();
+show("scr-result");
+startTimer();
+document.getElementById("mgmt-banner").textContent = state.mgmtNo;
+}
+
+function buildResults(){
+const list = document.getElementById("result-list");
+list.innerHTML = "";
+state.results.forEach((r, idx)=>{
+const pos = POSITIONS[idx];
+const orientLabel = r.orient==="up"? "正位置": "逆位置";
+const sec = document.createElement("div");
+sec.className = "result-card";
+sec.innerHTML =
+'<div class="divider"><span>'+pos.label+'</span></div>'+
+'<div class="flip-wrap" data-idx="'+idx+'">'+
+'<div class="flip-inner">'+
+'<div class="flip-face flip-back"><div class="star-mark">✦</div><div class="tap-hint">タップで開く</div></div>'+
+'<div class="flip-face flip-front'+(r.orient==="rev"?' reversed':'')+'">'+
+'<div class="art"><div class="roman">'+r.card.roman+'</div>'+
+'<img class="card-img" src="assets/cards/'+r.card.id+'.jpg" alt="" onload="this.classList.add(\'ok\')" onerror="this.remove()">'+
+'<div class="symbol">'+r.card.symbol+'</div>'+
+'<div class="cname">'+r.card.name+'</div>'+
+'<div class="orient">'+orientLabel+'</div></div>'+
+'</div>'+
+'</div>'+
+'</div>'+
+'<div class="reading" id="reading-'+idx+'">'+
+'<div class="r-title">'+pos.title+'：</div>'+
+'<p>'+templateFor(r.card.id, pos.key, r.orient)+'</p>'+
+'</div>';
+list.appendChild(sec);
+sec.querySelector(".flip-wrap").addEventListener("click", function(){
+if(this.classList.contains("open")) return;
+this.classList.add("open");
+state.openedCount++;
+setTimeout(()=>{ document.getElementById("reading-"+idx).classList.add("show");}, 420);
+});
+});
+}
+
+/* ---------- 30分タイマー ---------- */
+const LIMIT_MS = 30*60*1000;
+function startTimer(){
+const el = document.getElementById("timer");
+function tick(){
+const rest = LIMIT_MS - (Date.now() - state.resultStartedAt);
+if(rest <= 0){ finishReading(); return;}
+const m = Math.floor(rest/60000), s = Math.floor((rest%60000)/1000);
+el.textContent = "この結果が見られるのは あと "+m+"分"+(s<10?"0":"")+s+"秒";
+state.timerId = setTimeout(tick, 500);
+}
+tick();
+}
+function stopTimer(){ if(state.timerId){ clearTimeout(state.timerId); state.timerId=null;}}
+
+/* ---------- 完了 ---------- */
+document.getElementById("finish-btn").addEventListener("click", finishReading);
+let finished = false;
+function finishReading(){
+if(finished) return;
+finished = true;
+stopTimer();
+document.getElementById("mgmt-done").textContent = state.mgmtNo;
+const ul = document.getElementById("done-summary");
+ul.innerHTML = "";
+state.results.forEach((r, idx)=>{
+const li = document.createElement("li");
+li.innerHTML = "<b>"+POSITIONS[idx].label+"</b>："+r.card.name+"（"+(r.orient==="up"?"正位置":"逆位置")+"）";
+ul.appendChild(li);
+});
+saveResultToServer();
+show("scr-done");
+}
+
+/* ---------- 結果をサーバーへ保存（GAS_URL設定時のみ） ---------- */
+function saveResultToServer(){
+if(!GAS_URL) return; /* URL未設定の間は何もしない（試作用の動作のまま） */
+const cards = state.results.map(r=>({name:r.card.name, orient:r.orient}));
+fetch(GAS_URL, {
+method: "POST",
+headers: {"Content-Type": "text/plain"},
+body: JSON.stringify({action:"save", pass:state.pass || "", mgmtNo:state.mgmtNo, cards:cards, summary:resultText()})
+}).catch(()=>{ /* 保存に失敗しても画面の流れは止めない */ });
+}
+
+/* ---------- コピー ---------- */
+function resultText(){
+const lines = ["ほしよみ堂 片思いタロット鑑定", "管理ナンバー："+state.mgmtNo];
+state.results.forEach((r, idx)=>{
+lines.push(POSITIONS[idx].label+"："+r.card.name+"（"+(r.orient==="up"?"正位置":"逆位置")+"）");
+});
+return lines.join("\n");
+}
+function copyText(text, btn){
+const done = ()=>{ const o=btn.textContent; btn.textContent="コピーしました"; setTimeout(()=>btn.textContent=o, 1600);};
+if(navigator.clipboard && navigator.clipboard.writeText){
+navigator.clipboard.writeText(text).then(done).catch(()=>fallbackCopy(text, done));
+} else { fallbackCopy(text, done);}
+}
+function fallbackCopy(text, done){
+const ta = document.createElement("textarea");
+ta.value = text; ta.style.position="fixed"; ta.style.opacity="0";
+document.body.appendChild(ta); ta.select();
+try{ document.execCommand("copy"); done();}catch(e){}
+document.body.removeChild(ta);
+}
+document.getElementById("copy-banner-btn").addEventListener("click", function(){
+copyText(state.mgmtNo, this);
+});
+document.getElementById("copy-done-btn").addEventListener("click", function(){
+copyText(resultText(), this);
+});
+</script>
+</body>
+</html>
