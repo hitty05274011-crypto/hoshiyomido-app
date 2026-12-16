@@ -46,6 +46,7 @@
   .screen{display:none;animation:fadeIn .6s ease both}
   .screen.active{display:block}
   @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  @keyframes passPulse{0%,100%{transform:scale(1)}50%{transform:scale(0.97)}}
 
   .brand{text-align:center;margin-bottom:6px;color:var(--gold);letter-spacing:.5em;font-size:12px;text-indent:.5em}
   h1{font-size:24px;text-align:center;font-weight:600;letter-spacing:.12em;margin-bottom:10px}
@@ -604,12 +605,27 @@ function verifyPass(pass){
   .catch(() => false);
 }
 document.getElementById("pass-btn").addEventListener("click", async ()=>{
+  const btn = document.getElementById("pass-btn");
+  if(btn.disabled) return;
   const v = document.getElementById("pass-input").value;
   const err = document.getElementById("pass-err");
   if(!v.trim()){ err.textContent="パスを入力してください。"; return; }
   state.pass = v.trim().toUpperCase();
+  btn.disabled = true;
+  const origText = btn.textContent;
+  btn.textContent = "確認しています…";
+  btn.style.opacity = "0.65";
+  btn.style.animation = "passPulse 1s ease-in-out infinite";
+  err.textContent = "星の巡り合わせを確認しています。少しだけお待ちください。";
   const ok = await verifyPass(v);
-  if(!ok){ err.textContent="パスが確認できませんでした。お渡ししたパスをご確認ください。"; return; }
+  if(!ok){
+    btn.disabled = false;
+    btn.textContent = origText;
+    btn.style.opacity = "";
+    btn.style.animation = "";
+    err.textContent="パスが確認できませんでした。お渡ししたパスをご確認ください。";
+    return;
+  }
   err.textContent="";
   bgmStart();
   prepareDeck();
